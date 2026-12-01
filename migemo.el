@@ -547,9 +547,9 @@ into the migemo's regexp pattern."
 
 (defun isearch-search-fun-migemo ()
   "Return default functions to use for the search with migemo."
-  (cond
-   ((migemo--isearch-regexp-function)
-    (lambda (string &optional bound noerror count)
+  (lambda (string &optional bound noerror count)
+    (cond
+     ((migemo--isearch-regexp-function)
       ;; Use lax versions to not fail at the end of the word while
       ;; the user adds and removes characters in the search string
       ;; (or when using nonincremental word isearch)
@@ -561,23 +561,25 @@ into the migemo's regexp pattern."
          (if (functionp (migemo--isearch-regexp-function))
              (funcall (migemo--isearch-regexp-function) string lax)
            (word-search-regexp string lax))
-         bound noerror count))))
-   ((and isearch-regexp isearch-regexp-lax-whitespace
-         search-whitespace-regexp)
-    (if isearch-forward
-        're-search-forward-lax-whitespace
-      're-search-backward-lax-whitespace))
-   (isearch-regexp
-    (if isearch-forward 're-search-forward 're-search-backward))
-   ((and isearch-lax-whitespace search-whitespace-regexp migemo-do-isearch)
-    (if isearch-forward 'migemo-forward 'migemo-backward))
-   ((and isearch-lax-whitespace search-whitespace-regexp)
-    (if isearch-forward 'search-forward-lax-whitespace
-      'search-backward-lax-whitespace))
-   (migemo-do-isearch
-    (if isearch-forward 'migemo-forward 'migemo-backward))
-   (t
-    (if isearch-forward 'search-forward 'search-backward))))
+         bound noerror count)))
+     ((and isearch-regexp isearch-regexp-lax-whitespace
+           search-whitespace-regexp)
+      (let ((search-spaces-regexp search-whitespace-regexp))
+        (funcall (if isearch-forward #'re-search-forward #'re-search-backward)
+                 string bound noerror count)))
+     (isearch-regexp
+      (funcall (if isearch-forward #'re-search-forward #'re-search-backward)
+               string bound noerror count))
+     (migemo-do-isearch
+      (funcall (if isearch-forward #'migemo-forward #'migemo-backward)
+               string bound noerror count))
+     ((and isearch-lax-whitespace search-whitespace-regexp)
+      (let ((search-spaces-regexp search-whitespace-regexp))
+        (funcall (if isearch-forward #'re-search-forward #'re-search-backward)
+                 (regexp-quote string) bound noerror count)))
+     (t
+      (funcall (if isearch-forward #'search-forward #'search-backward)
+               string bound noerror count)))))
 
 
 ;; Turn off input-method automatically when C-s or C-r are typed.
